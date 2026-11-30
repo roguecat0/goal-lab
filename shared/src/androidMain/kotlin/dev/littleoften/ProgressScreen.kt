@@ -22,7 +22,7 @@ import java.time.*
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-@Composable fun ProgressScreen(run:GoalRun,today:Long,preferences:Preferences,onDay:(Long)->Unit) {
+@Composable fun ProgressScreen(run:GoalRun,today:Long,preferences:Preferences,note:String="Every logged action belongs to this run. Points never carry into the next one.",onDay:(Long)->Unit) {
  val ended=run.ended(today)
  PageColumn {
   Space(12)
@@ -80,7 +80,7 @@ import java.util.Locale
   }
   Space(16)
   val active=run.entries.map{it.day}.distinct().size
-  InfoNote("$active active ${if(active==1) "day" else "days"} · ${run.entries.size} ${if(run.entries.size==1) "entry" else "entries"}\nEvery logged action belongs to this run. Points never carry into the next one.")
+  InfoNote("$active active ${if(active==1) "day" else "days"} · ${run.entries.size} ${if(run.entries.size==1) "entry" else "entries"}\n$note")
  }
 }
 @Composable private fun PaceVisual(run:GoalRun,today:Long) {
@@ -152,4 +152,7 @@ import java.util.Locale
    }
   }
  }
+}
+@Composable fun InfoNote(text:String) {
+ Surface(shape=RoundedCornerShape(16.dp),color=MaterialTheme.colorScheme.surfaceContainer) {Text(text,Modifier.padding(18.dp),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)}
 }

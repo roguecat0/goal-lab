@@ -4,3 +4,6 @@
 local.properties
 .idea/
 *.iml
+.android-sdk/
+__pycache__/
+.env

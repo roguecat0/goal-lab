@@ -1,0 +1,30 @@
+# Sync server + Cloudflare Tunnel. Nothing is published on the host: cloudflared dials out to
+# Cloudflare and forwards https://<your-hostname> to http://sync:8080 on the private network.
+services:
+  sync:
+    build: ./sync
+    restart: unless-stopped
+    environment:
+      # true: anyone who can reach the server can create an account from the app.
+      # Set to false once your accounts exist (or create them with: docker compose exec sync python app.py adduser <name>).
+      ALLOW_SIGNUP: ${ALLOW_SIGNUP:-true}
+      # WAL (default) for a Docker volume or local disk; DELETE when DATA_DIR is on a NAS (NFS/SMB).
+      DB_JOURNAL_MODE: ${DB_JOURNAL_MODE:-WAL}
+      # true: don't start without an existing database (protects against an unmounted NAS share).
+      REQUIRE_EXISTING_DB: ${REQUIRE_EXISTING_DB:-false}
+    # Where the database lives: the Docker volume by default, or a host folder such as a NAS mount (DATA_DIR in .env).
+    volumes:
+      - ${DATA_DIR:-sync-data}:/data
+    # The user the server runs as. Set DATA_USER (uid:gid) to an owner of DATA_DIR when it's a host folder or NAS share.
+    user: "${DATA_USER:-app}"
+  cloudflared:
+    image: cloudflare/cloudflared:2026.11.2
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?set TUNNEL_TOKEN in .env}
+    depends_on:
+      sync:
+        condition: service_healthy
+volumes:
+  sync-data:
