@@ -18,9 +18,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.*
-import java.time.*
-import java.time.format.DateTimeFormatter
-import java.util.Locale
+import kotlinx.datetime.*
 
 @Composable fun ProgressScreen(run:GoalRun,today:Long,preferences:Preferences,note:String="Every logged action belongs to this run. Points never carry into the next one.",onDay:(Long)->Unit) {
  val ended=run.ended(today)
@@ -46,8 +44,8 @@ import java.util.Locale
   PaceVisual(run,today)
   Space(16)
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-   Muted("━  Earned points",size=11)
-   Muted("┄  Target pace",size=11)
+   LegendItem("Earned points",dashed=false)
+   LegendItem("Target pace",dashed=true)
   }
   if(run.entries.isEmpty()) {Space(20); Muted(if(today<run.start) "Your run begins ${fullDate(run.start)}. You can log your first action then." else "Your first action starts the story. Each point will appear here.",size=13)}
   Space(24)
@@ -83,6 +81,18 @@ import java.util.Locale
   InfoNote("$active active ${if(active==1) "day" else "days"} · ${run.entries.size} ${if(run.entries.size==1) "entry" else "entries"}\n$note")
  }
 }
+/** A legend entry with a short sample of its chart line (drawn, so it needs no special glyphs in the font). */
+@Composable private fun LegendItem(label:String,dashed:Boolean) {
+ val color=MaterialTheme.colorScheme.onSurfaceVariant
+ Row(verticalAlignment=Alignment.CenterVertically) {
+  Canvas(Modifier.size(width=14.dp,height=8.dp)) {
+   val y=size.height/2
+   drawLine(color,Offset(0f,y),Offset(size.width,y),if(dashed) 1.dp.toPx() else 2.dp.toPx(),pathEffect=if(dashed) PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(),2.dp.toPx())) else null)
+  }
+  Spacer(Modifier.width(8.dp))
+  Muted(label,size=11)
+ }
+}
 @Composable private fun PaceVisual(run:GoalRun,today:Long) {
  val accent=MaterialTheme.colorScheme.primary
  val fill=MaterialTheme.colorScheme.primaryContainer
@@ -110,37 +120,39 @@ import java.util.Locale
  }
 }
 @Composable private fun RunCalendar(run:GoalRun,today:Long,mondayFirst:Boolean,onDay:(Long)->Unit) {
- val startMonth=YearMonth.from(dayDate(run.start)); val endMonth=YearMonth.from(dayDate(run.lastDay))
- var monthValue by rememberSaveable(run.id) {mutableStateOf(YearMonth.from(dayDate(today.coerceIn(run.start,run.lastDay))).toString())}
- val month=YearMonth.parse(monthValue)
+ // Months are identified by their first day (days since 1970-01-01).
+ val startMonth=monthStart(run.start); val endMonth=monthStart(run.lastDay)
+ var monthValue by rememberSaveable(run.id) {mutableStateOf(monthStart(today.coerceIn(run.start,run.lastDay)))}
+ val month=dayDate(monthValue)
+ val monthLength=month.daysUntil(month.plus(1,DateTimeUnit.MONTH))
  val accent=MaterialTheme.colorScheme.primary
  val darkSurface=MaterialTheme.colorScheme.surface.luminance()<.3f
  val single=if(darkSurface) Color(0xFF73998A) else Color(0xFF7EAA98)
  val doubled=if(darkSurface) Color(0xFFD0EAD8) else Color(0xFF294F45)
  Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-  Column(Modifier.weight(1f)) {Heading("Your ${month.month.getDisplayName(java.time.format.TextStyle.FULL,Locale.getDefault())}",size=28);Space(4);Muted("${month.year} · Tap a day to see its entries",size=12)}
+  Column(Modifier.weight(1f)) {Heading("Your ${monthName(monthValue)}",size=28);Space(4);Muted("${month.year} · Tap a day to see its entries",size=12)}
   if(startMonth!=endMonth) {
-   IconButton(onClick={monthValue=month.minusMonths(1).toString()},enabled=month>startMonth){Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft,"Previous month")}
-   IconButton(onClick={monthValue=month.plusMonths(1).toString()},enabled=month<endMonth){Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight,"Next month")}
+   IconButton(onClick={monthValue=month.minus(1,DateTimeUnit.MONTH).toEpochDays()},enabled=monthValue>startMonth){Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft,"Previous month")}
+   IconButton(onClick={monthValue=month.plus(1,DateTimeUnit.MONTH).toEpochDays()},enabled=monthValue<endMonth){Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight,"Next month")}
   }
  }
  Space(20)
  val days=if(mondayFirst) listOf("M","T","W","T","F","S","S") else listOf("S","M","T","W","T","F","S")
  Row(Modifier.fillMaxWidth()) {days.forEach{Box(Modifier.weight(1f),contentAlignment=Alignment.Center){Muted(it,size=11)}}}
  Space(8)
- val offset=if(mondayFirst) month.atDay(1).dayOfWeek.value-1 else month.atDay(1).dayOfWeek.value%7
- val rows=(offset+month.lengthOfMonth()+6)/7
+ val offset=if(mondayFirst) month.dayOfWeek.isoDayNumber-1 else month.dayOfWeek.isoDayNumber%7
+ val rows=(offset+monthLength+6)/7
  repeat(rows){row->
   Row(Modifier.fillMaxWidth()) {
    repeat(7){col->
     val n=row*7+col-offset+1
-    if(n !in 1..month.lengthOfMonth()) Spacer(Modifier.weight(1f).height(54.dp)) else {
-     val day=month.atDay(n).toEpochDay();val inRun=day in run.start..run.lastDay;val future=day>today
+    if(n !in 1..monthLength) Spacer(Modifier.weight(1f).height(54.dp)) else {
+     val day=monthValue+n-1;val inRun=day in run.start..run.lastDay;val future=day>today
      val points=if(inRun) run.dayPoints(day) else 0
      Column(Modifier.weight(1f).heightIn(min=54.dp).clip(RoundedCornerShape(12.dp)).clickable(enabled=inRun&&!future,role=androidx.compose.ui.semantics.Role.Button){onDay(day)}.semantics(mergeDescendants=true){contentDescription="${fullDate(day)}: ${if(!inRun) "outside this run" else if(future) "upcoming" else pointText(points)}"},horizontalAlignment=Alignment.CenterHorizontally) {
       Space(4)
       Box(Modifier.size(32.dp).then(if(day==today&&inRun) Modifier.border(1.dp,accent,CircleShape) else Modifier),contentAlignment=Alignment.Center) {
-       Text("$n",fontFamily=FontFamily.Serif,fontSize=14.sp,color=if(inRun&&!future) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha=.5f))
+       Text("$n",fontFamily=serifFamily(),fontSize=14.sp,color=if(inRun&&!future) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha=.5f))
       }
       Space(3)
       Row(Modifier.height(6.dp),horizontalArrangement=Arrangement.spacedBy(2.dp)) {
@@ -153,6 +165,7 @@ import java.util.Locale
   }
  }
 }
+private fun monthStart(day:Long):Long=dayDate(day).let{it.minus(it.day-1,DateTimeUnit.DAY)}.toEpochDays()
 @Composable fun InfoNote(text:String) {
  Surface(shape=RoundedCornerShape(16.dp),color=MaterialTheme.colorScheme.surfaceContainer) {Text(text,Modifier.padding(18.dp),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)}
 }

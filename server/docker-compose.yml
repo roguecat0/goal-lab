@@ -8,6 +8,8 @@ services:
       # true: anyone who can reach the server can create an account from the app.
       # Set to false once your accounts exist (or create them with: docker compose exec sync python app.py adduser <name>).
       ALLOW_SIGNUP: ${ALLOW_SIGNUP:-true}
+      # Web app origins allowed to call the server from a browser, e.g. https://<user>.github.io (comma-separated).
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
       # WAL (default) for a Docker volume or local disk; DELETE when DATA_DIR is on a NAS (NFS/SMB).
       DB_JOURNAL_MODE: ${DB_JOURNAL_MODE:-WAL}
       # true: don't start without an existing database (protects against an unmounted NAS share).

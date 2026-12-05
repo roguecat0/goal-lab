@@ -20,9 +20,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 /**
  * The shared goal shown in the original Progress design: this month is a "run" whose entries are your logged
@@ -130,7 +127,7 @@ fun sharedRun(h: SharedHistory): GoalRun {
                             Text("+${run.pointsFor(entry)} pts", color = MaterialTheme.colorScheme.primary)
                         }
                         Space(6)
-                        Muted("Logged ${Instant.ofEpochMilli(entry.createdAt).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("MMM d, HH:mm"))}", size = 12)
+                        Muted("Logged ${dateTime(entry.createdAt)}", size = 12)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                             IconButton(onClick = { onRemove(entry) }, enabled = !busy) { Icon(Icons.Outlined.DeleteOutline, "Remove ${task.name} entry") }
                         }

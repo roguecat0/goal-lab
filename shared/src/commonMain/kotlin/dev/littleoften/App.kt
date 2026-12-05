@@ -1,7 +1,6 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 package dev.littleoften
 
-import android.app.Activity
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -11,22 +10,17 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.unit.dp
-import androidx.core.view.WindowCompat
 import androidx.lifecycle.*
 import androidx.lifecycle.compose.*
 import androidx.navigation.compose.*
 import kotlinx.coroutines.*
 
-@Composable fun App(repository:JournalRepository,updater:AppUpdater?=null) {
+/** The whole app. [version] is shown in Settings; [updates] is null where the platform has no in-app updates. */
+@Composable fun App(repository:JournalRepository,version:String,updates:AppUpdates?=null) {
  val state by repository.state.collectAsStateWithLifecycle()
  val data=state.data
  val dark=when(data?.preferences?.appearance){"light"->false;"dark"->true;else->isSystemInDarkTheme()}
- val context=LocalContext.current
- val view=LocalView.current
- SideEffect {
-  val window=(context as? Activity)?.window
-  if(window!=null) WindowCompat.getInsetsController(window,view).apply{isAppearanceLightStatusBars=!dark;isAppearanceLightNavigationBars=!dark}
- }
+ SystemBars(dark)
  LittleOftenTheme(dark) {
   Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {
    val session by repository.session.collectAsStateWithLifecycle()
@@ -34,12 +28,12 @@ import kotlinx.coroutines.*
    // The shared goal lives on the server, so the app needs an account.
    if(current==null) Box(Modifier.fillMaxSize()) // still loading: don't flash the main screen before the login screen
    else if(current.account==null) LoginScreen(repository.builtInUrl){url,user,password,create->repository.login(url,user,password,create)}
-   else MainApp(repository,state,updater,current.account)
+   else MainApp(repository,state,version,updates,current.account)
   }
  }
 }
 
-@Composable private fun MainApp(repository:JournalRepository,state:StoreState,updater:AppUpdater?,account:Account) {
+@Composable private fun MainApp(repository:JournalRepository,state:StoreState,version:String,updates:AppUpdates?,account:Account) {
  val scope=rememberCoroutineScope()
  val snackbar=remember{SnackbarHostState()}
  var busy by remember{mutableStateOf(false)}
@@ -47,7 +41,7 @@ import kotlinx.coroutines.*
  // Keep settings in sync with other devices: on every return to the app, then every two minutes while it's visible.
  LaunchedEffect(lifecycle){lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED){while(true){repository.requestSync();delay(120_000)}}}
  var showUpdate by remember{mutableStateOf(false)}
- val updateState by (updater?.state?:remember{kotlinx.coroutines.flow.MutableStateFlow<UpdateState>(UpdateState.Idle)}).collectAsStateWithLifecycle()
+ val updateSummary by (updates?.summary?:remember{kotlinx.coroutines.flow.MutableStateFlow<String?>(null)}).collectAsStateWithLifecycle()
  val syncStatus by repository.syncStatus.collectAsStateWithLifecycle()
  fun message(text:String,action:String?=null,undo:(suspend()->Unit)?=null) {
   scope.launch {
@@ -62,7 +56,7 @@ import kotlinx.coroutines.*
   scope.launch {busy=true;try{block()}catch(e:Exception){if(e is CancellationException)throw e;message(e.message?.takeIf{it.length<180}?:"Your change could not be saved. Please try again.")}finally{busy=false}}
  }
  // Once a day on launch: offer a newer release from GitHub.
- LaunchedEffect(updater){updater?.check()?.let{release->message("Version ${release.version} is available","Update"){showUpdate=true}}}
+ LaunchedEffect(updates){updates?.checkOnLaunch()?.let{found->message("Version $found is available","Update"){showUpdate=true}}}
  var forceLogout by remember{mutableStateOf(false)}
  val nav=rememberNavController()
  val backStack by nav.currentBackStackEntryAsState()
@@ -89,10 +83,10 @@ import kotlinx.coroutines.*
      onLogout={perform{try{repository.logout(force=false)}catch(e:SyncException){forceLogout=true}}},
      onRelogin={password->perform{repository.relogin(password);message("Logged in again")}},
      onSyncNow={perform{repository.syncNow();message("Settings synced")}},
-     version=updater?.currentVersion?:"",updates=updater?.takeIf{it.enabled}?.let{updateSummary(it,updateState)},onUpdates={showUpdate=true})
+     version=version,updates=updateSummary,onUpdates={showUpdate=true})
    }
   }
  }
- if(showUpdate&&updater!=null) UpdateDialog(updater){showUpdate=false}
- if(forceLogout) AlertDialog(onDismissRequest={forceLogout=false},title={Text("Log out without syncing?")},text={Text("Your latest settings couldn't be synced to your account. If you log out now, changes made on this phone since the last sync will be lost.")},confirmButton={TextButton(enabled=!busy,onClick={perform{repository.logout(force=true);forceLogout=false}}){Text("Log out anyway",color=MaterialTheme.colorScheme.error)}},dismissButton={TextButton(onClick={forceLogout=false}){Text("Stay logged in")}})
+ if(showUpdate&&updates!=null) updates.Dialog{showUpdate=false}
+ if(forceLogout) AlertDialog(onDismissRequest={forceLogout=false},title={Text("Log out without syncing?")},text={Text("Your latest settings couldn't be synced to your account. If you log out now, changes made on this device since the last sync will be lost.")},confirmButton={TextButton(enabled=!busy,onClick={perform{repository.logout(force=true);forceLogout=false}}){Text("Log out anyway",color=MaterialTheme.colorScheme.error)}},dismissButton={TextButton(onClick={forceLogout=false}){Text("Stay logged in")}})
 }

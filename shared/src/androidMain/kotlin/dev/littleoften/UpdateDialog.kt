@@ -13,7 +13,22 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+
+/** [AppUpdater] as the app's [AppUpdates]: GitHub releases installed through Android's package installer. */
+class AndroidAppUpdates(private val updater: AppUpdater) : AppUpdates {
+    override val currentVersion: String get() = updater.currentVersion
+    override val summary: StateFlow<String?> = updater.state.map { if (updater.enabled) updateSummary(updater, it) else null }
+        .stateIn(CoroutineScope(SupervisorJob()), SharingStarted.Eagerly, null)
+    override suspend fun checkOnLaunch(): String? = updater.check()?.version
+    @Composable override fun Dialog(onDismiss: () -> Unit) = UpdateDialog(updater, onDismiss)
+}
 
 fun updateSummary(updater: AppUpdater, state: UpdateState): String = when (state) {
     is UpdateState.Available -> "Version ${state.release.version} is available"
