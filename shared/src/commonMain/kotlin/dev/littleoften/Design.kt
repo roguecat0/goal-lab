@@ -12,10 +12,6 @@ import androidx.compose.ui.text.font.*
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import java.time.*
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
-import java.util.Locale
 
 private val LightPalette=lightColorScheme(
  primary=Color(0xFF506B64),onPrimary=Color.White,primaryContainer=Color(0xFFD3E5DC),onPrimaryContainer=Color(0xFF183D32),
@@ -33,14 +29,14 @@ private val DarkPalette=darkColorScheme(
 )
 @Composable fun LittleOftenTheme(dark:Boolean,content:@Composable ()->Unit) {
  MaterialTheme(colorScheme=if(dark) DarkPalette else LightPalette,typography=Typography(
-  headlineLarge=Typography().headlineLarge.copy(fontFamily=FontFamily.Serif,fontWeight=FontWeight.Normal),
-  headlineMedium=Typography().headlineMedium.copy(fontFamily=FontFamily.Serif,fontWeight=FontWeight.Normal),
-  headlineSmall=Typography().headlineSmall.copy(fontFamily=FontFamily.Serif,fontWeight=FontWeight.Normal)
+  headlineLarge=Typography().headlineLarge.copy(fontFamily=serifFamily(),fontWeight=FontWeight.Normal),
+  headlineMedium=Typography().headlineMedium.copy(fontFamily=serifFamily(),fontWeight=FontWeight.Normal),
+  headlineSmall=Typography().headlineSmall.copy(fontFamily=serifFamily(),fontWeight=FontWeight.Normal)
  ),content=content)
 }
 @Composable fun Space(n:Int=16) { Spacer(Modifier.height(n.dp)) }
 @Composable fun Heading(text:String,modifier:Modifier=Modifier,size:Int=28) {
- Text(text,modifier=modifier,fontFamily=FontFamily.Serif,fontSize=size.sp,lineHeight=(size*1.2).sp,color=MaterialTheme.colorScheme.onSurface)
+ Text(text,modifier=modifier,fontFamily=serifFamily(),fontSize=size.sp,lineHeight=(size*1.2).sp,color=MaterialTheme.colorScheme.onSurface)
 }
 @Composable fun Muted(text:String,modifier:Modifier=Modifier,size:Int=14) {
  Text(text,modifier=modifier,color=MaterialTheme.colorScheme.onSurfaceVariant,fontSize=size.sp,lineHeight=(size*1.5).sp)
@@ -58,16 +54,12 @@ private val DarkPalette=darkColorScheme(
 }
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun PageBar(title:String,onBack:(()->Unit)?=null,actions:@Composable RowScope.()->Unit={}) {
- TopAppBar(title={Text(title,fontSize=20.sp,fontFamily=FontFamily.Serif)},navigationIcon={if(onBack!=null) IconButton(onClick=onBack){Icon(Icons.AutoMirrored.Outlined.ArrowBack,"Back")}},actions=actions,colors=TopAppBarDefaults.topAppBarColors(containerColor=MaterialTheme.colorScheme.background))
+ TopAppBar(title={Text(title,fontSize=20.sp,fontFamily=serifFamily())},navigationIcon={if(onBack!=null) IconButton(onClick=onBack){Icon(Icons.AutoMirrored.Outlined.ArrowBack,"Back")}},actions=actions,colors=TopAppBarDefaults.topAppBarColors(containerColor=MaterialTheme.colorScheme.background))
 }
 @Composable fun RuleLine(task:TaskRule) {
  Text(task.name,style=MaterialTheme.typography.titleMedium)
  Space(4)
  Muted("First each day: ${task.first} pts · Every repeat: ${task.repeat} pts",size=13)
 }
-fun dayDate(day:Long):LocalDate=LocalDate.ofEpochDay(day)
-fun shortDate(day:Long):String=dayDate(day).format(DateTimeFormatter.ofPattern("MMM d",Locale.getDefault()))
-fun fullDate(day:Long):String=dayDate(day).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
 fun periodLabel(run:GoalRun):String="${shortDate(run.start)} – ${fullDate(run.lastDay)}"
-fun decimal(value:Double):String=String.format(Locale.getDefault(),"%.1f",value)
 fun pointText(n:Int)="$n ${if(n==1) "point" else "points"}"

@@ -48,6 +48,9 @@ DB_JOURNAL_MODE = os.environ.get("DB_JOURNAL_MODE", "WAL").upper()
 if DB_JOURNAL_MODE not in ("WAL", "DELETE", "TRUNCATE", "PERSIST"):
     raise SystemExit(f"DB_JOURNAL_MODE must be WAL, DELETE, TRUNCATE or PERSIST, not {DB_JOURNAL_MODE!r}")
 KEEP_REVISIONS = int(os.environ.get("KEEP_REVISIONS", "50"))
+# Web origins (scheme://host[:port], comma-separated) whose pages may call this server from a browser,
+# e.g. https://<user>.github.io for the web app. Empty: browsers may only call it from its own origin.
+CORS_ORIGINS = {o.strip().rstrip("/") for o in os.environ.get("CORS_ORIGINS", "").split(",") if o.strip()}
 MAX_BODY = 6_000_000
 USERNAME = re.compile(r"^[a-z0-9._-]{3,32}$")
 
@@ -222,8 +225,27 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "text/plain" if isinstance(payload, str) else "application/json")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        self.cors_headers()
         self.end_headers()
         self.wfile.write(body)
+
+    def cors_headers(self):
+        """Lets the web app (an allowed origin) read responses. Auth is a bearer token, never cookies."""
+        origin = self.headers.get("Origin", "")
+        if origin and origin in CORS_ORIGINS:
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Vary", "Origin")
+
+    def do_OPTIONS(self):
+        """CORS preflight for the web app."""
+        self.send_response(204)
+        self.cors_headers()
+        if self.headers.get("Origin", "") in CORS_ORIGINS:
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE")
+            self.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type, Accept")
+            self.send_header("Access-Control-Max-Age", "86400")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
 
     def client_ip(self):
         return self.headers.get("CF-Connecting-IP") or self.client_address[0]
