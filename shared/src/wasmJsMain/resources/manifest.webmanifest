@@ -1,0 +1,9 @@
+{
+  "name": "Little Often",
+  "short_name": "Little Often",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#F2F5F1",
+  "theme_color": "#F2F5F1",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

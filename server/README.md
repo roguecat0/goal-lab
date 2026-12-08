@@ -51,6 +51,19 @@ docker run --rm --network host cloudflare/cloudflared:2026.11.2 tunnel --url htt
 ```
 The last command prints a temporary `https://*.trycloudflare.com` address. It changes on every restart, so you'd have to re-enter it in the app.
 
+## Web app
+
+The web app (GitHub Pages) calls the server from the browser, which browsers only allow when the server lists the page's origin. Set it in `.env` and restart:
+
+```sh
+CORS_ORIGINS=https://<user>.github.io    # comma-separated; scheme://host[:port], no path
+docker compose up -d
+```
+
+Check: `curl -i -X OPTIONS -H 'Origin: https://<user>.github.io' https://goals.<yourdomain>/v1/login` should answer `204` with `Access-Control-Allow-Origin`. Other origins get no CORS headers, so browsers refuse them. The Android app doesn't need this.
+
+If the hostname is behind Cloudflare Access, its bypass policy also has to cover these `OPTIONS` requests.
+
 ## Accounts
 
 - **Sign-up from the app** is allowed while `ALLOW_SIGNUP=true`. Anyone who can reach your hostname could then create an account, so once your accounts exist, set `ALLOW_SIGNUP=false` in `.env` and run `docker compose up -d`.

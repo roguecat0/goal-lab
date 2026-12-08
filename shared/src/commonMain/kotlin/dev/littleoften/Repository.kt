@@ -1,42 +1,30 @@
 package dev.littleoften
 
-import android.content.Context
-import android.net.ConnectivityManager
-import android.net.Network
-import androidx.datastore.preferences.core.booleanPreferencesKey
-import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.longPreferencesKey
-import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.serialization.json.Json
-import java.time.LocalDate
-import java.util.UUID
 
-private val Context.journalStore by preferencesDataStore(name="little_often")
-fun todayDay(): Long = LocalDate.now().toEpochDay()
-fun newId(): String = UUID.randomUUID().toString()
 
 data class StoreState(val data: JournalData? = null, val error: String? = null)
-/** Who is logged in on this phone ([account] is null when nobody is). */
+/** Who is logged in on this device ([account] is null when nobody is). */
 data class LoginState(val account: Account?)
-/** [builtInUrl]: sync server baked in at build time (see androidApp/build.gradle.kts), offered on the login screen. */
-class JournalRepository(context: Context, val builtInUrl: String? = null) {
-    private val store = context.applicationContext.journalStore
-    private val key = stringPreferencesKey("journal_v1")
-    private val scope = CoroutineScope(SupervisorJob()+Dispatchers.IO)
+/**
+ * [store]: where the journal and account live on this device.
+ * [builtInUrl]: sync server baked in at build time (see androidApp/build.gradle.kts), offered on the login screen.
+ */
+class JournalRepository(private val store: KeyValueStore, val builtInUrl: String? = null) {
+    private val key = "journal_v1"
+    private val scope = CoroutineScope(SupervisorJob()+Dispatchers.Default)
     // Account and sync state, plus the last journal version both this device and the server agreed on.
-    private val accountUrlKey = stringPreferencesKey("account_url")
-    private val accountUserKey = stringPreferencesKey("account_user")
-    private val accountTokenKey = stringPreferencesKey("account_token")
-    private val loginSkippedKey = booleanPreferencesKey("login_skipped") // from versions that allowed skipping login; cleared on login
-    private val builtInUrlKey = stringPreferencesKey("account_builtin_url")
-    private val syncBaseKey = stringPreferencesKey("sync_base_v1")
-    private val syncRevisionKey = longPreferencesKey("sync_revision")
+    private val accountUrlKey = "account_url"
+    private val accountUserKey = "account_user"
+    private val accountTokenKey = "account_token"
+    private val loginSkippedKey = "login_skipped" // from versions that allowed skipping login; cleared on login
+    private val builtInUrlKey = "account_builtin_url"
+    private val syncBaseKey = "sync_base_v1"
+    private val syncRevisionKey = "sync_revision"
     private val syncMutex = Mutex()
     private val syncRequests = Channel<Unit>(Channel.CONFLATED)
     private val _syncStatus = MutableStateFlow<SyncStatus>(SyncStatus.Off)
@@ -62,25 +50,21 @@ class JournalRepository(context: Context, val builtInUrl: String? = null) {
             }
         }
         scope.launch { runCatching { migrateBuiltInUrl() }; requestSync() }
-        // Sync as soon as a connection comes back, e.g. after offline edits.
-        runCatching {
-            context.applicationContext.getSystemService(ConnectivityManager::class.java)?.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
-                override fun onAvailable(network: Network) { if (syncStatus.value is SyncStatus.Failed) requestSync() }
-            })
-        }
     }
+    /** Call when the device is back online: retries a sync that failed, e.g. after offline edits. */
+    fun onNetworkAvailable() { if (syncStatus.value is SyncStatus.Failed) requestSync() }
     /** A new build with a different built-in server moves an account that was on the previous built-in server. */
     private suspend fun migrateBuiltInUrl() {
         val url = builtInUrl?.trimEnd('/')?.takeIf { it.startsWith("https://") } ?: return
         store.edit { p ->
             // Settings from the token-based version of sync are no longer used.
-            listOf("sync_url", "sync_token", "sync_builtin_applied").forEach { p.remove(stringPreferencesKey(it)) }
+            listOf("sync_url", "sync_token", "sync_builtin_applied").forEach { p.remove(it) }
             val previous = p[builtInUrlKey]
             if (previous != null && previous != url && p[accountUrlKey] == previous) p[accountUrlKey] = url
             p[builtInUrlKey] = url
         }
     }
-    private fun androidx.datastore.preferences.core.Preferences.readAccount(): Account? {
+    private fun Map<String, String>.readAccount(): Account? {
         return Account(this[accountUrlKey] ?: return null, this[accountUserKey] ?: return null, this[accountTokenKey] ?: return null)
     }
     /** Schedule a sync shortly; does nothing when not logged in. */
@@ -97,7 +81,7 @@ class JournalRepository(context: Context, val builtInUrl: String? = null) {
     suspend fun login(url: String, username: String, password: String, create: Boolean) {
         val server = normalizeUrl(url)
         require(username.isNotBlank() && password.isNotEmpty()) { "Enter a username and password." }
-        val signedIn = withContext(Dispatchers.IO) { SyncClient(server).login(username.trim(), password, create) }
+        val signedIn = SyncClient(server).login(username.trim(), password, create)
         syncMutex.withLock {
             store.edit {
                 it[accountUrlKey] = signedIn.url; it[accountUserKey] = signedIn.username; it[accountTokenKey] = signedIn.token
@@ -109,7 +93,7 @@ class JournalRepository(context: Context, val builtInUrl: String? = null) {
     /** After the server ended this device's session: log in again as the same user, keeping sync history. */
     suspend fun relogin(password: String) {
         val current = account.value ?: error("You're not logged in.")
-        val signedIn = withContext(Dispatchers.IO) { SyncClient(current.url).login(current.username, password, false) }
+        val signedIn = SyncClient(current.url).login(current.username, password, false)
         syncMutex.withLock { store.edit { if (it[accountUserKey] == current.username) it[accountTokenKey] = signedIn.token } }
         syncNow()
     }
@@ -120,7 +104,7 @@ class JournalRepository(context: Context, val builtInUrl: String? = null) {
     suspend fun logout(force: Boolean) {
         val current = account.value ?: return
         if (!force) syncNow()
-        withContext(Dispatchers.IO) { runCatching { SyncClient(current).logout() } }
+        runCatching { SyncClient(current).logout() }
         clearAccount(removeJournal = true)
     }
     private suspend fun clearAccount(removeJournal: Boolean) {
@@ -135,9 +119,9 @@ class JournalRepository(context: Context, val builtInUrl: String? = null) {
         retry()
     }
     // Shared goals live only on the server (they need everyone's entries), so these calls need a connection.
-    private suspend fun <T> withAccount(block: (SyncClient) -> T): T = withContext(Dispatchers.IO) {
+    private suspend fun <T> withAccount(block: suspend (SyncClient) -> T): T {
         val current = account.value ?: throw SyncException("Log in to join shared goals.")
-        try { block(SyncClient(current)) }
+        return try { block(SyncClient(current)) }
         catch (e: SessionExpiredException) { _syncStatus.value = SyncStatus.SessionExpired; throw e }
     }
     suspend fun sharedOverview(period: String): SharedOverview = withAccount { it.shared(todayDay(), period) }
@@ -146,14 +130,14 @@ class JournalRepository(context: Context, val builtInUrl: String? = null) {
     suspend fun undoShared(goalId: String, entryId: String): SharedLogged = withAccount { it.undoShared(goalId, entryId) }
     /** Pull, merge, and push. Throws [SyncException] with a user-facing message on failure. */
     suspend fun syncNow(): Unit = syncMutex.withLock {
-        withContext(Dispatchers.IO) {
+        withContext(Dispatchers.Default) {
             val prefs = store.data.first()
             val account = prefs.readAccount() ?: run { _syncStatus.value = SyncStatus.Off; return@withContext }
             _syncStatus.value = SyncStatus.Syncing
             try {
                 val today = todayDay()
                 val local = prefs[key]?.let { JournalJson.decodeFromString<JournalData>(it) } ?: JournalData()
-                val baseRevision = prefs[syncRevisionKey] ?: 0L
+                val baseRevision = prefs[syncRevisionKey]?.toLongOrNull() ?: 0L
                 val client = SyncClient(account)
                 var remote = client.fetch()
                 repeat(5) {
@@ -177,9 +161,9 @@ class JournalRepository(context: Context, val builtInUrl: String? = null) {
                         changedMeanwhile = result != merged
                         p[key] = JournalJson.encodeToString(result)
                         p[syncBaseKey] = JournalJson.encodeToString(merged)
-                        p[syncRevisionKey] = revision
+                        p[syncRevisionKey] = revision.toString()
                     }
-                    _syncStatus.value = SyncStatus.Synced(System.currentTimeMillis())
+                    _syncStatus.value = SyncStatus.Synced(nowMillis())
                     if (changedMeanwhile) requestSync()
                     return@withContext
                 }

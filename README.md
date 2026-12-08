@@ -1,6 +1,6 @@
 # Little Often
 
-A small Android app for one shared goal: **talk with a stranger**. Everyone with an account logs their conversations, sees their own progress, and compares on a leaderboard. Built with Kotlin Multiplatform and Compose Multiplatform, targeting Android 8.0+ (API 26), with a small self-hosted server.
+A small Android and web app for one shared goal: **talk with a stranger**. Everyone with an account logs their conversations, sees their own progress, and compares on a leaderboard. Built with Kotlin Multiplatform and Compose Multiplatform, targeting Android 8.0+ (API 26), with a small self-hosted server.
 
 This fork of [roguecat0/goal-lab](https://github.com/roguecat0/goal-lab) turns the original personal goal tracker into a shared goal with accounts and a leaderboard.
 
@@ -13,6 +13,16 @@ To install, open the downloaded file on your phone and allow installing apps fro
 **Updates:** from version 1.3.0 on, the app checks this repository's releases once a day and offers new versions itself, or tap *Settings → App updates*. You confirm the install in Android's installer; your data is kept. (Version 1.2.0 or older: install the latest version once from the link above.)
 
 The APK connects to the Little Often server at `oftenapp.aggra.eu`.
+
+## Web
+
+The same app also builds for the browser (Compose Multiplatform on Kotlin/Wasm) and is published to GitHub Pages by [`.github/workflows/web.yml`](.github/workflows/web.yml) on every push to `main`.
+
+- **Try it without a server:** add `?demo` to the address (e.g. `https://<user>.github.io/goal-lab/?demo`). The app then talks to a demo server that runs inside the page, with a few made-up people on the leaderboard. Any username and a password of 8+ characters works. Demo data stays in that browser.
+- **With the real server:** the page uses the repository variable `SYNC_URL` (default `https://oftenapp.aggra.eu`). The server must allow the site's origin: set `CORS_ORIGINS=https://<user>.github.io` on it (see [`server/README.md`](server/README.md#web-app)). Until then, logging in on the web shows "Couldn't reach the sync server".
+- **One-time setup:** in the repository's Settings → Pages, set Source to "GitHub Actions".
+
+Works in current Chrome, Edge, Firefox and Safari 18.2+. The first load downloads about 13 MB (less over the wire, compressed). On the web, the session token is kept in the browser's localStorage, and there are no in-app updates (reloading the page gets the latest version).
 
 ## Using the app
 
@@ -42,6 +52,10 @@ Requires JDK 17+ and Android SDK 36 (`ANDROID_HOME`, or `sdk.dir` in `local.prop
 ./gradlew :androidApp:assembleDebug :shared:testAndroidHostTest :androidApp:lintDebug
 ./gradlew :androidApp:installDebug
 ```
+
+Web app: `./gradlew :shared:wasmJsBrowserDevelopmentRun` serves it with live reload; open it with `?demo` to use the in-browser demo server. `./gradlew :shared:wasmJsBrowserDistribution -PsyncUrl=https://goals.example.be` builds the static site into `shared/build/dist/wasmJs/productionExecutable/` (`sync.url` in `local.properties` works too).
+
+Code layout: everything shared by Android and the web is in `shared/src/commonMain` (screens, sync, the journal). `androidMain` has the Android pieces (DataStore storage, HTTP, date formatting, the APK updater), `wasmJsMain` the browser ones (localStorage, `fetch`, `Intl` formatting, the demo server, a bundled Noto Serif font since browsers give Compose no system fonts).
 
 Build settings that are not committed:
 

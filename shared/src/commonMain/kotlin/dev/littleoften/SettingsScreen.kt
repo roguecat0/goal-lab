@@ -43,14 +43,14 @@ import androidx.compose.ui.unit.dp
   }
  }},confirmButton={TextButton(onClick={appearance=false}){Text("Done")}})
  if(accountDialog) AccountDialog(account,syncStatus,onSyncNow,onLogout,onRelogin){accountDialog=false}
- if(privacy) AlertDialog(onDismissRequest={privacy=false},title={Text("Your data")},text={Text("There are no ads or analytics.\n\nYour conversations are logged on your sync server under your account, over HTTPS. Everyone with an account on that server sees your username and points on the leaderboard; nothing else about your entries is shared. Your password is never stored on this phone.\n\nYour settings are kept on this phone and synced to your account. Logging out removes them from this phone.\n\nOnce a day the app asks GitHub whether a newer version has been released. Updates are only installed when you confirm them.\n\nDays follow your phone's local date.")},confirmButton={TextButton(onClick={privacy=false}){Text("Got it")}})
+ if(privacy) AlertDialog(onDismissRequest={privacy=false},title={Text("Your data")},text={Text("There are no ads or analytics.\n\nYour conversations are logged on your sync server under your account, over HTTPS. Everyone with an account on that server sees your username and points on the leaderboard; nothing else about your entries is shared. Your password is never stored on this device.\n\nYour settings are kept on this device and synced to your account. Logging out removes them from this device.${if(updates!=null) "\n\nOnce a day the app asks GitHub whether a newer version has been released. Updates are only installed when you confirm them." else ""}\n\nDays follow your device's local date.")},confirmButton={TextButton(onClick={privacy=false}){Text("Got it")}})
 }
 private fun accountSummary(account:Account?,status:SyncStatus):String = when {
  account==null -> "Not logged in"
  status is SyncStatus.Syncing -> "${account.username} · Syncing…"
  status is SyncStatus.SessionExpired -> "${account.username} · Log in again to keep syncing"
  status is SyncStatus.Failed -> "${account.username} · ${status.message}"
- status is SyncStatus.Synced -> "${account.username} · Synced at ${java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(status.at))}"
+ status is SyncStatus.Synced -> "${account.username} · Synced at ${clockTime(status.at)}"
  else -> "Logged in as ${account.username}"
 }
 @Composable private fun AccountDialog(account:Account,status:SyncStatus,onSyncNow:()->Unit,onLogout:()->Unit,onRelogin:(String)->Unit,onDismiss:()->Unit) {
