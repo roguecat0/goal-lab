@@ -119,7 +119,7 @@ import kotlinx.datetime.*
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {Muted(shortDate(run.start),size=11);Muted("${shortDate(run.lastDay)} · ${run.target} pts",size=11)}
  }
 }
-@Composable private fun RunCalendar(run:GoalRun,today:Long,mondayFirst:Boolean,onDay:(Long)->Unit) {
+@Composable internal fun RunCalendar(run:GoalRun,today:Long,mondayFirst:Boolean,onDay:(Long)->Unit, onMonth:((Long)->Unit)?=null, selected:Long?=null) {
  // Months are identified by their first day (days since 1970-01-01).
  val startMonth=monthStart(run.start); val endMonth=monthStart(run.lastDay)
  var monthValue by rememberSaveable(run.id) {mutableStateOf(monthStart(today.coerceIn(run.start,run.lastDay)))}
@@ -128,12 +128,11 @@ import kotlinx.datetime.*
  val accent=MaterialTheme.colorScheme.primary
  val darkSurface=MaterialTheme.colorScheme.surface.luminance()<.3f
  val single=if(darkSurface) Color(0xFF73998A) else Color(0xFF7EAA98)
- val doubled=if(darkSurface) Color(0xFFD0EAD8) else Color(0xFF294F45)
  Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-  Column(Modifier.weight(1f)) {Heading("Your ${monthName(monthValue)}",size=28);Space(4);Muted("${month.year} · Tap a day to see its entries",size=12)}
-  if(startMonth!=endMonth) {
-   IconButton(onClick={monthValue=month.minus(1,DateTimeUnit.MONTH).toEpochDays()},enabled=monthValue>startMonth){Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft,"Previous month")}
-   IconButton(onClick={monthValue=month.plus(1,DateTimeUnit.MONTH).toEpochDays()},enabled=monthValue<endMonth){Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight,"Next month")}
+  Column(Modifier.weight(1f)) {Heading("Your ${monthName(monthValue)}",size=28);Space(4);Muted("${month.year} · Tap a day to ${if(onMonth==null) "see its entries" else "edit points"}",size=12)}
+  if(onMonth!=null || startMonth!=endMonth) {
+   IconButton(onClick={if(onMonth!=null) onMonth(startMonth-1) else monthValue=month.minus(1,DateTimeUnit.MONTH).toEpochDays()},enabled=if(onMonth!=null) startMonth>0 else monthValue>startMonth){Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft,"Previous month")}
+   IconButton(onClick={if(onMonth!=null) onMonth(run.end+1) else monthValue=month.plus(1,DateTimeUnit.MONTH).toEpochDays()},enabled=if(onMonth!=null) run.end<today else monthValue<endMonth){Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight,"Next month")}
   }
  }
  Space(20)
@@ -151,12 +150,13 @@ import kotlinx.datetime.*
      val points=if(inRun) run.dayPoints(day) else 0
      Column(Modifier.weight(1f).heightIn(min=54.dp).clip(RoundedCornerShape(12.dp)).clickable(enabled=inRun&&!future,role=androidx.compose.ui.semantics.Role.Button){onDay(day)}.semantics(mergeDescendants=true){contentDescription="${fullDate(day)}: ${if(!inRun) "outside this run" else if(future) "upcoming" else pointText(points)}"},horizontalAlignment=Alignment.CenterHorizontally) {
       Space(4)
-      Box(Modifier.size(32.dp).then(if(day==today&&inRun) Modifier.border(1.dp,accent,CircleShape) else Modifier),contentAlignment=Alignment.Center) {
+      Box(Modifier.size(32.dp).then(if(day==selected) Modifier.background(MaterialTheme.colorScheme.primaryContainer,CircleShape) else if(day==today&&inRun) Modifier.border(1.dp,accent,CircleShape) else Modifier),contentAlignment=Alignment.Center) {
        Text("$n",fontFamily=serifFamily(),fontSize=14.sp,color=if(inRun&&!future) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha=.5f))
       }
       Space(3)
-      Row(Modifier.height(6.dp),horizontalArrangement=Arrangement.spacedBy(2.dp)) {
-       repeat(if(inRun&&!future) points.coerceIn(0,3) else 0){dot->Box(Modifier.size(5.dp).background(if(dot<(points-3).coerceIn(0,3)) doubled else single,CircleShape))}
+      if(points>3&&!future) Text("+$points",fontSize=11.sp,color=accent)
+      else Row(Modifier.height(6.dp),horizontalArrangement=Arrangement.spacedBy(2.dp)) {
+       repeat(if(inRun&&!future) points.coerceAtLeast(0) else 0){Box(Modifier.size(5.dp).background(single,CircleShape))}
       }
       Space(5)
      }

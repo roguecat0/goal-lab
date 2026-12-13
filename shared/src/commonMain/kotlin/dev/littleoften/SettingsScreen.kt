@@ -17,7 +17,8 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 
-@Composable fun SettingsScreen(preferences:Preferences,onPreferences:(Preferences)->Unit,account:Account,syncStatus:SyncStatus,onLogout:()->Unit,onRelogin:(String)->Unit,onSyncNow:()->Unit,version:String="",updates:String?=null,onUpdates:()->Unit={}) {
+@Composable fun SettingsScreen(repository:JournalRepository,preferences:Preferences,onPreferences:(Preferences)->Unit,account:Account,syncStatus:SyncStatus,onLogout:()->Unit,onRelogin:(String)->Unit,onSyncNow:()->Unit,version:String="",updates:String?=null,onUpdates:()->Unit={}) {
+ var editing by remember{mutableStateOf(false)}
  var appearance by remember{mutableStateOf(false)}
  var accountDialog by remember{mutableStateOf(false)}
  var privacy by remember{mutableStateOf(false)}
@@ -27,6 +28,7 @@ import androidx.compose.ui.unit.dp
   Muted("A few thoughtful settings. Everything else can stay simple.")
   Space(32)
   Heading("Everyday preferences",size=24);Space(12)
+  SettingRow(Icons.Outlined.Edit,"Edit daily points","Add or remove points for today or a past day",{editing=true})
   SettingRow(Icons.Outlined.Palette,"Appearance",when(preferences.appearance){"light"->"Light";"dark"->"Dark";else->"Follow system"},{appearance=true})
   SettingToggle(Icons.Outlined.CalendarViewWeek,"Week starts on Monday",if(preferences.mondayFirst) "Monday through Sunday" else "Sunday through Saturday",preferences.mondayFirst){onPreferences(preferences.copy(mondayFirst=it))}
   SettingToggle(Icons.Outlined.TouchApp,"Haptic feedback","A gentle confirmation when you log",preferences.haptics){onPreferences(preferences.copy(haptics=it))}
@@ -37,6 +39,7 @@ import androidx.compose.ui.unit.dp
   Space(28)
   Muted("Little Often",size=14);Muted("Version $version · A little, often.",size=12)
  }
+ if(editing) DailyPointsDialog(repository,preferences.mondayFirst){editing=false}
  if(appearance) AlertDialog(onDismissRequest={appearance=false},title={Text("Appearance")},text={Column{
   listOf("system" to "Follow system","light" to "Light","dark" to "Dark").forEach{(id,label)->
    Row(Modifier.fillMaxWidth().clickable{onPreferences(preferences.copy(appearance=id));appearance=false}.padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically){RadioButton(selected=preferences.appearance==id,onClick=null);Spacer(Modifier.width(12.dp));Text(label)}

@@ -92,7 +92,7 @@ def main():
     assert tabs[-3:] == ["Together", "Progress", "Settings"] and "Runs" not in tabs, tabs
     ok("after sign-up the app opens on Together; tabs are Together, Progress, Settings")
 
-    tap(f"{goal['action']} · +1"); wait_for("Nice! +1 · 1 of 3 today"); tap("Undo"); time.sleep(2)
+    tap(f"{goal['action']} · +1"); wait_for("Nice! +1 · 1 today"); tap("Undo"); time.sleep(2)
     tap(f"{goal['action']} · +1"); time.sleep(2); tap(f"{goal['action']} · +1"); time.sleep(2)
     wait_for(f"{me} (you)"); shot("together")
     board = {r["username"]: r["points"] for r in api(server, "GET", f"/v1/shared?day={today}&period=month", token=other_token)["goals"][0]["leaderboard"]}

@@ -11,10 +11,10 @@ Stdlib only. Endpoints (JSON):
                                         -> {"goals": [{id, title, description, pointsPerLog, maxPerDay, period, today, leaderboard: [{username, points, isMe}]}]}
   GET  /v1/shared/<goal>/history?day=<today>&month=<any day in the month>
                                         -> your per-day counts for that month, points, rank, streaks
-  POST /v1/shared/<goal>/entries {day}  -> 200 {id, today} | 409 daily maximum reached
+  POST /v1/shared/<goal>/entries {day, today?} -> 200 {id, today} | 409 daily maximum reached
   DELETE /v1/shared/<goal>/entries/<id> -> 200 {today}          (only your own entries)
 Authenticated endpoints need `Authorization: Bearer <token>` from signup/login.
-`day` is the phone's local date as days since 1970-01-01; it must be within a day of the server's date.
+`day` is the phone's local date as days since 1970-01-01; for corrections send the current local date as `today` and the selected date as `day`.
 
 Passwords are stored as salted scrypt hashes; session tokens only as SHA-256 hashes.
 The last KEEP_REVISIONS versions of each journal are kept as a safety net.
@@ -136,7 +136,8 @@ SHARED_GOALS = {
         "unit": "conversation",
         "monthlyTarget": 30,  # points per month the Progress page measures your pace against
         "pointsPerLog": 1,
-        "maxPerDay": 3,
+        "maxPerDay": 3,  # Legacy clients render this many dots.
+        "unlimited": True,
     },
 }
 EPOCH = date(1970, 1, 1)
@@ -192,7 +193,7 @@ def shared_history(goal, user_id, today, month_day):
         LEFT JOIN shared_entries e ON e.user_id = u.id AND e.goal = ? AND e.day BETWEEN ? AND ?
         GROUP BY u.id""", (goal["id"], start, end)).fetchall()
     mine = next((n for uid, n in ranking if uid == user_id), 0)
-    entries = db.execute("SELECT id, day, created_at FROM shared_entries WHERE goal = ? AND user_id = ? AND day BETWEEN ? AND ? ORDER BY created_at, id",
+    entries = db.execute("SELECT id, day, created_at FROM shared_entries WHERE goal = ? AND user_id = ? AND day BETWEEN ? AND ? ORDER BY created_at, rowid",
                          (goal["id"], user_id, start, end)).fetchall()
     return {
         "goal": goal, "today": today, "monthStart": start, "monthEnd": end,
@@ -352,16 +353,20 @@ class Handler(BaseHTTPRequestHandler):
             if not auth:
                 return
             body = self.body(limit=1_000)
-            day = check_day(body.get("day")) if body else None
-            if day is None:
+            if body is None:
+                return self.send(400, {"error": "Expected a date."})
+            day = body.get("day")
+            # Legacy requests contain only day. Corrections also send the device's current date.
+            today = check_day(body.get("today", day))
+            if today is None or type(day) is not int or not 0 <= day <= today:
                 return self.send(400, {"error": "Check your phone's date and time."})
             with lock:
-                today = count_today(goal["id"], auth[0], day)
-                if today >= goal["maxPerDay"]:
-                    return self.send(409, {"error": f"That's {goal['maxPerDay']} today, the daily maximum. Come back tomorrow!", "today": today})
+                count = count_today(goal["id"], auth[0], day)
+                if not goal.get("unlimited") and count >= goal["maxPerDay"]:
+                    return self.send(409, {"error": f"That's {goal['maxPerDay']} today, the daily maximum. Come back tomorrow!", "today": count})
                 entry_id = secrets.token_hex(12)
                 db.execute("INSERT INTO shared_entries VALUES (?, ?, ?, ?, ?)", (entry_id, goal["id"], auth[0], day, int(time.time())))
-            return self.send(200, {"id": entry_id, "today": today + 1})
+            return self.send(200, {"id": entry_id, "today": count + 1})
         if self.path == "/v1/logout":
             auth = self.user()
             if auth:

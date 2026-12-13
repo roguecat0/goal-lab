@@ -34,7 +34,7 @@ internal class DemoServer(private val store: KeyValueStore) {
     private val goal = SharedGoal(
         id = "talk-to-someone", title = "Talked with a stranger",
         description = "Start a conversation with someone you don't know: a neighbour, a shop assistant, someone at the bus stop.",
-        action = "I talked with a stranger", unit = "conversation", monthlyTarget = 30, pointsPerLog = 1, maxPerDay = 3,
+        action = "I talked with a stranger", unit = "conversation", monthlyTarget = 30, pointsPerLog = 1, maxPerDay = 3, unlimited = true,
     )
     private val usernamePattern = Regex("[a-z0-9._-]{3,32}")
     private var state: State? = null
@@ -129,7 +129,7 @@ internal class DemoServer(private val store: KeyValueStore) {
                 val day = body?.let { runCatching { JournalJson.parseToJsonElement(it).jsonObject["day"]?.jsonPrimitive?.long }.getOrNull() }
                     ?: return error(400, "Check your phone's date and time.")
                 val today = s.entries.count { it.user == me && it.day == day }
-                if (today >= goal.maxPerDay) return error(409, "That's ${goal.maxPerDay} today, the daily maximum. Come back tomorrow!")
+                if (day !in 0L..todayDay()) return error(400, "Choose today or a past day.")
                 val entry = Entry(newId(), me, day, nowMillis())
                 save(s.copy(entries = s.entries + entry))
                 return 200 to JournalJson.encodeToString(SharedLogged(entry.id, today + 1))

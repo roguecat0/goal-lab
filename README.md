@@ -26,10 +26,12 @@ Works in current Chrome, Edge, Firefox and Safari 18.2+. The first load download
 
 ## Using the app
 
+Use **Settings → Edit daily points** to select today or a past day. Add a conversation or remove the most recent entry for that day. Changes save immediately and count toward the selected month.
+
 Log in or create an account. The app has three tabs:
 
-- **Together** (opens first): the shared goal "Talked with a stranger". After a conversation with someone you don't know, tap *I talked with a stranger*: 1 point each, up to 3 a day, with Undo. Below it, a leaderboard ranks everyone on the server for this month or all time; your row is highlighted and ties share a rank.
-- **Progress**: your own progress on the shared goal this month, in the original Little Often design: points gathered toward the monthly target, a pace chart, days left and points per day needed, a calendar with a dot per point (tap a day to see its entries and remove one), and the daily distribution. The button at the bottom logs a conversation too. Each month starts fresh.
+- **Together** (opens first): the shared goal "Talked with a stranger". After a conversation with someone you don't know, tap *I talked with a stranger*: 1 point each, with Undo and no daily limit. Below it, a leaderboard ranks everyone on the server for this month or all time; your row is highlighted and ties share a rank.
+- **Progress**: your own progress on the shared goal this month, in the original Little Often design: points gathered toward the monthly target, a pace chart, days left and points per day needed, a calendar with daily scores (tap a day to see its entries and remove one), and the daily distribution. The button at the bottom logs a conversation too. Each month starts fresh.
 - **Settings**: appearance (light/dark/system), week start for the calendar, haptic feedback when logging, your account (sync now, log out), app updates, and privacy.
 
 Days use the phone's local date. The shared goal's title, description, button text and scoring are defined on the server, so they can change without an app update.

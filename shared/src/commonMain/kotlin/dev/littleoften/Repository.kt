@@ -126,7 +126,7 @@ class JournalRepository(private val store: KeyValueStore, val builtInUrl: String
     }
     suspend fun sharedOverview(period: String): SharedOverview = withAccount { it.shared(todayDay(), period) }
     suspend fun sharedHistory(goalId: String, monthDay: Long): SharedHistory = withAccount { it.history(goalId, todayDay(), monthDay) }
-    suspend fun logShared(goalId: String): SharedLogged = withAccount { it.logShared(goalId, todayDay()) }
+    suspend fun logShared(goalId: String, day: Long = todayDay()): SharedLogged = withAccount { it.logShared(goalId, day) }
     suspend fun undoShared(goalId: String, entryId: String): SharedLogged = withAccount { it.undoShared(goalId, entryId) }
     /** Pull, merge, and push. Throws [SyncException] with a user-facing message on failure. */
     suspend fun syncNow(): Unit = syncMutex.withLock {

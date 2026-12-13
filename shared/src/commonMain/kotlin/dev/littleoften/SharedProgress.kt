@@ -98,19 +98,19 @@ fun sharedRun(h: SharedHistory): GoalRun {
         // The log button bar from the original Progress page.
         Surface(color = MaterialTheme.colorScheme.background) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp)) {
-                val full = todayCount >= goal.maxPerDay
+                val full = !goal.unlimited && todayCount >= goal.maxPerDay
                 PrimaryButton(if (full) "Done for today" else "${goal.title} · +${goal.pointsPerLog} pts", ::log, enabled = !busy && !full, icon = Icons.Outlined.Add)
             }
         }
     }
     selectedDay?.let { day ->
-        SharedDaySheet(run, day, h.today, goal.maxPerDay, busy, onDismiss = { selectedDay = null }, onAdd = { selectedDay = null; log() },
+        SharedDaySheet(run, day, h.today, goal, busy, onDismiss = { selectedDay = null }, onAdd = { selectedDay = null; log() },
             onRemove = { entry -> selectedDay = null; act { repository.undoShared(goal.id, entry.id); reload++; message("Entry removed. Daily points updated.", null, null) } })
     }
 }
 
 /** The original day sheet: a day's entries with their times; remove one, or add one today. */
-@Composable private fun SharedDaySheet(run: GoalRun, day: Long, today: Long, maxPerDay: Int, busy: Boolean, onDismiss: () -> Unit, onAdd: () -> Unit, onRemove: (LogEntry) -> Unit) {
+@Composable private fun SharedDaySheet(run: GoalRun, day: Long, today: Long, goal: SharedGoal, busy: Boolean, onDismiss: () -> Unit, onAdd: () -> Unit, onRemove: (LogEntry) -> Unit) {
     val entries = run.entries.filter { it.day == day }.sortedByDescending { it.order }
     val task = run.tasks.first()
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
@@ -134,7 +134,7 @@ fun sharedRun(h: SharedHistory): GoalRun {
                     }
                 }
             }
-            if (day == today && entries.size < maxPerDay) { Space(12); PrimaryButton("Add an entry", onAdd, enabled = !busy, icon = Icons.Outlined.Add) }
+            if (day == today && (goal.unlimited || entries.size < goal.maxPerDay)) { Space(12); PrimaryButton("Add an entry", onAdd, enabled = !busy, icon = Icons.Outlined.Add) }
         }
     }
 }

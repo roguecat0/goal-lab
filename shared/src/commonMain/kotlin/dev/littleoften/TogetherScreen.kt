@@ -11,11 +11,10 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -69,7 +68,7 @@ import kotlinx.coroutines.launch
                         val logged = repository.logShared(goal.id)
                         if (haptics) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         load()
-                        message("Nice! +${goal.pointsPerLog} · ${logged.today} of ${goal.maxPerDay} today", "Undo") {
+                        message("Nice! +${goal.pointsPerLog} · ${logged.today} today", "Undo") {
                             repository.undoShared(goal.id, logged.id); reload++
                         }
                     }
@@ -84,7 +83,7 @@ import kotlinx.coroutines.launch
                 Space(12)
                 Leaderboard(goal.leaderboard)
                 Space(12)
-                Muted("${goal.pointsPerLog} point per ${goal.unit}, up to ${goal.maxPerDay} a day. Everyone with an account on this server is listed.", size = 12)
+                Muted("${goal.pointsPerLog} point per ${goal.unit}. Everyone with an account on this server is listed.", size = 12)
             }
             error != null -> {
                 Heading("Together", size = 32); Space(12)
@@ -101,14 +100,10 @@ import kotlinx.coroutines.launch
         Column(Modifier.fillMaxWidth().padding(20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Today", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                Row(Modifier.semantics { contentDescription = "${goal.today} of ${goal.maxPerDay} today" }, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    repeat(goal.maxPerDay) { i ->
-                        Box(Modifier.size(12.dp).clip(CircleShape).background(if (i < goal.today) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant))
-                    }
-                }
+                Text(pointText(goal.today * goal.pointsPerLog), style = MaterialTheme.typography.titleMedium)
             }
             Space(16)
-            val full = goal.today >= goal.maxPerDay
+            val full = !goal.unlimited && goal.today >= goal.maxPerDay
             PrimaryButton(if (full) "Done for today" else "${goal.action} · +${goal.pointsPerLog}", onLog, enabled = !busy && !full, icon = if (full) Icons.Outlined.Check else Icons.Outlined.Forum)
             if (full) { Space(8); Muted("That's ${goal.maxPerDay} today, the daily maximum. Come back tomorrow!", size = 13) }
         }

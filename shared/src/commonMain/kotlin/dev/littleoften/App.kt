@@ -78,7 +78,7 @@ import kotlinx.coroutines.*
    composable("together"){TogetherScreen(repository,account,preferences.haptics){text,action,onAction->message(text,action,onAction)}}
    composable("progress"){SharedProgressScreen(repository,account,preferences){text,action,onAction->message(text,action,onAction)}}
    composable("settings") {
-    SettingsScreen(preferences,{prefs->perform{repository.setPreferences(prefs,preferences)}},
+    SettingsScreen(repository,preferences,{prefs->perform{repository.setPreferences(prefs,preferences)}},
      account=account,syncStatus=syncStatus,
      onLogout={perform{try{repository.logout(force=false)}catch(e:SyncException){forceLogout=true}}},
      onRelogin={password->perform{repository.relogin(password);message("Logged in again")}},
