@@ -53,14 +53,16 @@ The last command prints a temporary `https://*.trycloudflare.com` address. It ch
 
 ## Web app
 
-The web app (GitHub Pages) calls the server from the browser, which browsers only allow when the server lists the page's origin. Set it in `.env` and restart:
+The server allows `https://roguecat0.github.io` when `CORS_ORIGINS` is missing or blank. To replace that default, set `CORS_ORIGINS` in `.env` to a comma-separated list of origins including the scheme and optional port, without paths. Set it to `none` to disable cross-origin browser access.
+
+After pulling the changes, rebuild the API from the `server` directory and check the login preflight against your API hostname.
 
 ```sh
-CORS_ORIGINS=https://<user>.github.io    # comma-separated; scheme://host[:port], no path
-docker compose up -d
+docker compose up -d --build sync
+curl -i -X OPTIONS -H 'Origin: https://roguecat0.github.io' -H 'Access-Control-Request-Method: POST' https://oftenapp.aggra.eu/v1/login
 ```
 
-Check: `curl -i -X OPTIONS -H 'Origin: https://<user>.github.io' https://goals.<yourdomain>/v1/login` should answer `204` with `Access-Control-Allow-Origin`. Other origins get no CORS headers, so browsers refuse them. The Android app doesn't need this.
+Expect HTTP 204 with `Access-Control-Allow-Origin: https://roguecat0.github.io`. The GitHub Pages workflow only deploys the web app.
 
 If the hostname is behind Cloudflare Access, its bypass policy also has to cover these `OPTIONS` requests.
 

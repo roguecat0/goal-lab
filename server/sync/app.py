@@ -48,9 +48,9 @@ DB_JOURNAL_MODE = os.environ.get("DB_JOURNAL_MODE", "WAL").upper()
 if DB_JOURNAL_MODE not in ("WAL", "DELETE", "TRUNCATE", "PERSIST"):
     raise SystemExit(f"DB_JOURNAL_MODE must be WAL, DELETE, TRUNCATE or PERSIST, not {DB_JOURNAL_MODE!r}")
 KEEP_REVISIONS = int(os.environ.get("KEEP_REVISIONS", "50"))
-# Web origins (scheme://host[:port], comma-separated) whose pages may call this server from a browser,
-# e.g. https://<user>.github.io for the web app. Empty: browsers may only call it from its own origin.
-CORS_ORIGINS = {o.strip().rstrip("/") for o in os.environ.get("CORS_ORIGINS", "").split(",") if o.strip()}
+# Older Compose deployments pass an empty string when no allowlist is configured.
+origins = os.environ.get("CORS_ORIGINS", "").strip() or "https://roguecat0.github.io"
+CORS_ORIGINS = {o.strip().rstrip("/") for o in origins.split(",") if o.strip()} if origins != "none" else set()
 MAX_BODY = 6_000_000
 USERNAME = re.compile(r"^[a-z0-9._-]{3,32}$")
 

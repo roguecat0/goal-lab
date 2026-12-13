@@ -19,7 +19,7 @@ The APK connects to the Little Often server at `oftenapp.aggra.eu`.
 The same app also builds for the browser (Compose Multiplatform on Kotlin/Wasm) and is published to GitHub Pages by [`.github/workflows/web.yml`](.github/workflows/web.yml) on every push to `main`.
 
 - **Try it without a server:** add `?demo` to the address (e.g. `https://<user>.github.io/goal-lab/?demo`). The app then talks to a demo server that runs inside the page, with a few made-up people on the leaderboard. Any username and a password of 8+ characters works. Demo data stays in that browser.
-- **With the real server:** the page uses the repository variable `SYNC_URL` (default `https://oftenapp.aggra.eu`). The server must allow the site's origin: set `CORS_ORIGINS=https://<user>.github.io` on it (see [`server/README.md`](server/README.md#web-app)). Until then, logging in on the web shows "Couldn't reach the sync server".
+- **With the real server:** the page uses the repository variable `SYNC_URL` (default `https://oftenapp.aggra.eu`). The updated server allows `https://roguecat0.github.io` by default. See [server setup](server/README.md#web-app) for deployment and other origins.
 - **One-time setup:** in the repository's Settings → Pages, set Source to "GitHub Actions".
 
 Works in current Chrome, Edge, Firefox and Safari 18.2+. The first load downloads about 13 MB (less over the wire, compressed). On the web, the session token is kept in the browser's localStorage, and there are no in-app updates (reloading the page gets the latest version).
