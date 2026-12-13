@@ -15,9 +15,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -37,32 +34,19 @@ fun sharedRun(h: SharedHistory): GoalRun {
     )
 }
 
-@Composable fun SharedProgressScreen(
-    repository: JournalRepository,
-    account: Account,
+@Composable internal fun SharedProgressScreen(
+    shared: SharedData,
     preferences: Preferences,
     message: (text: String, action: String?, onAction: (suspend () -> Unit)?) -> Unit,
 ) {
-    var history by remember { mutableStateOf<SharedHistory?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var reload by remember { mutableIntStateOf(0) }
+    val query = shared.history(todayDay())
+    val history = query.value
+    shared.observe(query)
+    val error = query.error
     var selectedDay by remember { mutableStateOf<Long?>(null) }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
-    val lifecycle = LocalLifecycleOwner.current
-    LaunchedEffect(account, reload) {
-        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            try {
-                val goal = repository.sharedOverview("month").goals.firstOrNull()
-                history = goal?.let { repository.sharedHistory(it.id, todayDay()) }
-                error = if (goal == null) "There's no shared goal on this server yet." else null
-            } catch (e: Exception) {
-                if (e is CancellationException) throw e
-                if (history == null) error = e.message ?: "Your progress couldn't be loaded."
-            }
-        }
-    }
     fun act(block: suspend () -> Unit) {
         if (busy) return
         scope.launch {
@@ -76,8 +60,8 @@ fun sharedRun(h: SharedHistory): GoalRun {
         PageColumn {
             Space(32)
             if (error != null) {
-                Heading("Your progress", size = 30); Space(12); Muted(error!!, size = 15); Space(16)
-                OutlinedButton(onClick = { reload++ }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Try again") }
+                Heading("Your progress", size = 30); Space(12); Muted(error, size = 15); Space(16)
+                OutlinedButton(onClick = { scope.launch { query.refresh() } }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Try again") }
             } else Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         }
         return
@@ -86,12 +70,15 @@ fun sharedRun(h: SharedHistory): GoalRun {
     val goal = h.goal
     val todayCount = run.entries.count { it.day == h.today }
     fun log() = act {
-        val logged = repository.logShared(goal.id)
+        val logged = shared.logShared(goal.id)
         if (preferences.haptics) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-        reload++
-        message("Entry saved · +${pointText(goal.pointsPerLog)}", "Undo") { repository.undoShared(goal.id, logged.id); reload++ }
+        message("Entry saved · +${pointText(goal.pointsPerLog)}", "Undo") { shared.undoShared(goal.id, logged.id) }
     }
     Column(Modifier.fillMaxSize()) {
+        if (error != null) {
+            Muted(error)
+            TextButton(onClick = { scope.launch { query.refresh() } }) { Text("Retry") }
+        }
         Box(Modifier.weight(1f)) {
             ProgressScreen(run, h.today, preferences, note = "Every conversation this month counts toward your ${run.target} point target and the leaderboard. A new month starts fresh.") { selectedDay = it }
         }
@@ -105,7 +92,7 @@ fun sharedRun(h: SharedHistory): GoalRun {
     }
     selectedDay?.let { day ->
         SharedDaySheet(run, day, h.today, goal, busy, onDismiss = { selectedDay = null }, onAdd = { selectedDay = null; log() },
-            onRemove = { entry -> selectedDay = null; act { repository.undoShared(goal.id, entry.id); reload++; message("Entry removed. Daily points updated.", null, null) } })
+            onRemove = { entry -> selectedDay = null; act { shared.undoShared(goal.id, entry.id); message("Entry removed. Daily points updated.", null, null) } })
     }
 }
 

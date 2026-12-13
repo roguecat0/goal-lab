@@ -28,18 +28,19 @@ import kotlinx.coroutines.*
    // The shared goal lives on the server, so the app needs an account.
    if(current==null) Box(Modifier.fillMaxSize()) // still loading: don't flash the main screen before the login screen
    else if(current.account==null) LoginScreen(repository.builtInUrl){url,user,password,create->repository.login(url,user,password,create)}
-   else MainApp(repository,state,version,updates,current.account)
+   else key(current.account) { MainApp(repository,state,version,updates,current.account) }
   }
  }
 }
 
 @Composable private fun MainApp(repository:JournalRepository,state:StoreState,version:String,updates:AppUpdates?,account:Account) {
  val scope=rememberCoroutineScope()
+ val shared=remember(repository){SharedData(scope,repository)}
  val snackbar=remember{SnackbarHostState()}
  var busy by remember{mutableStateOf(false)}
  val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current
  // Keep settings in sync with other devices: on every return to the app, then every two minutes while it's visible.
- LaunchedEffect(lifecycle){lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED){while(true){repository.requestSync();delay(120_000)}}}
+ LaunchedEffect(lifecycle){lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED){shared.foreground();while(true){repository.requestSync();delay(120_000)}}}
  var showUpdate by remember{mutableStateOf(false)}
  val updateSummary by (updates?.summary?:remember{kotlinx.coroutines.flow.MutableStateFlow<String?>(null)}).collectAsStateWithLifecycle()
  val syncStatus by repository.syncStatus.collectAsStateWithLifecycle()
@@ -75,10 +76,10 @@ import kotlinx.coroutines.*
   snackbarHost={SnackbarHost(snackbar)}
  ) { padding ->
   NavHost(navController=nav,startDestination="together",modifier=Modifier.padding(padding).consumeWindowInsets(padding)) {
-   composable("together"){TogetherScreen(repository,account,preferences.haptics){text,action,onAction->message(text,action,onAction)}}
-   composable("progress"){SharedProgressScreen(repository,account,preferences){text,action,onAction->message(text,action,onAction)}}
+   composable("together"){TogetherScreen(shared,preferences.haptics){text,action,onAction->message(text,action,onAction)}}
+   composable("progress"){SharedProgressScreen(shared,preferences){text,action,onAction->message(text,action,onAction)}}
    composable("settings") {
-    SettingsScreen(repository,preferences,{prefs->perform{repository.setPreferences(prefs,preferences)}},
+    SettingsScreen(shared,preferences,{prefs->perform{repository.setPreferences(prefs,preferences)}},
      account=account,syncStatus=syncStatus,
      onLogout={perform{try{repository.logout(force=false)}catch(e:SyncException){forceLogout=true}}},
      onRelogin={password->perform{repository.relogin(password);message("Logged in again")}},

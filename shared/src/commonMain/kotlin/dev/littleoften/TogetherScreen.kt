@@ -17,9 +17,6 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -27,26 +24,19 @@ import kotlinx.coroutines.launch
  * Shared goals with a leaderboard of everyone on the server. [message] shows a snackbar with an optional
  * action (used for Undo).
  */
-@Composable fun TogetherScreen(
-    repository: JournalRepository,
-    account: Account,
+@Composable internal fun TogetherScreen(
+    shared: SharedData,
     haptics: Boolean,
     message: (text: String, action: String?, onAction: (suspend () -> Unit)?) -> Unit,
 ) {
     val haptic = LocalHapticFeedback.current
     var period by rememberSaveable { mutableStateOf("month") }
-    var overview by remember { mutableStateOf<SharedOverview?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
+    val query = shared.overview(period)
+    val overview = query.value
+    shared.observe(query)
+    val error = query.error
     var busy by remember { mutableStateOf(false) }
-    var reload by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
-    suspend fun load() {
-        try { overview = repository.sharedOverview(period); error = null }
-        catch (e: Exception) { if (e is CancellationException) throw e; error = e.message ?: "The leaderboard couldn't be loaded." }
-    }
-    // Load on open, when the period changes, and whenever the app comes back to the foreground.
-    val lifecycle = LocalLifecycleOwner.current
-    LaunchedEffect(period, account, reload) { lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { load() } }
     fun act(block: suspend () -> Unit) {
         if (busy) return
         scope.launch {
@@ -60,16 +50,19 @@ import kotlinx.coroutines.launch
         val goal = overview?.goals?.firstOrNull()
         when {
             goal != null -> {
+                if (error != null) {
+                    Muted(error)
+                    TextButton(onClick = { scope.launch { query.refresh() } }) { Text("Retry") }
+                }
                 Heading(goal.title, size = 32); Space(10)
                 Muted(goal.description, size = 15)
                 Space(24)
                 TodayCard(goal, busy) {
                     act {
-                        val logged = repository.logShared(goal.id)
+                        val logged = shared.logShared(goal.id)
                         if (haptics) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        load()
                         message("Nice! +${goal.pointsPerLog} · ${logged.today} today", "Undo") {
-                            repository.undoShared(goal.id, logged.id); reload++
+                            shared.undoShared(goal.id, logged.id)
                         }
                     }
                 }
@@ -87,8 +80,8 @@ import kotlinx.coroutines.launch
             }
             error != null -> {
                 Heading("Together", size = 32); Space(12)
-                Muted(error!!, size = 15); Space(16)
-                OutlinedButton(onClick = { reload++ }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Try again") }
+                Muted(error, size = 15); Space(16)
+                OutlinedButton(onClick = { scope.launch { query.refresh() } }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Try again") }
             }
             else -> Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         }

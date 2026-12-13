@@ -37,13 +37,19 @@ class LocalStorageStore(private val name: String) : KeyValueStore {
 }
 
 private fun jsFetch(method: String, url: String, token: String?, body: String?): Promise<JsAny> = js("""
-    fetch(url, {
+    (function () {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10000);
+    return fetch(url, {
+        signal: controller.signal,
         method: method, redirect: 'manual', cache: 'no-store',
         headers: Object.assign({ 'Accept': 'application/json' },
             token != null ? { 'Authorization': 'Bearer ' + token } : {},
             body != null ? { 'Content-Type': 'application/json' } : {}),
         body: body != null ? body : undefined
     }).then(function (r) { return r.text().then(function (t) { return { status: r.status, body: t }; }); })
+        .finally(() => clearTimeout(timeout));
+    })()
 """)
 private fun responseStatus(response: JsAny): Int = js("response.status")
 private fun responseBody(response: JsAny): String = js("response.body")
@@ -55,7 +61,7 @@ internal actual suspend fun httpRequest(method: String, url: String, token: Stri
     } catch (e: Throwable) {
         if (e is CancellationException) throw e
         // Also what a browser reports when the server doesn't allow this page's origin (CORS).
-        throw SyncException("Couldn't reach the sync server. Your changes are saved on this device and will sync later.")
+        throw SyncException("Couldn’t reach the server. Check your connection and try again.")
     }
     return responseStatus(response) to responseBody(response)
 }

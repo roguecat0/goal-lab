@@ -64,8 +64,8 @@ internal actual suspend fun httpRequest(method: String, url: String, token: Stri
     } catch (e: Exception) { throw SyncException("Enter a valid server address.") }
     try {
         connection.requestMethod = method
-        connection.connectTimeout = 15_000
-        connection.readTimeout = 30_000
+        connection.connectTimeout = 10_000
+        connection.readTimeout = 10_000
         connection.instanceFollowRedirects = false
         if (token != null) connection.setRequestProperty("Authorization", "Bearer $token")
         connection.setRequestProperty("Accept", "application/json")

@@ -11,33 +11,22 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun DailyPointsDialog(repository: JournalRepository, mondayFirst: Boolean, dismiss: () -> Unit) {
+internal fun DailyPointsDialog(shared: SharedData, mondayFirst: Boolean, dismiss: () -> Unit) {
     var day by remember { mutableStateOf(todayDay()) }
-    var history by remember { mutableStateOf<SharedHistory?>(null) }
+    val query = shared.history(day)
+    shared.observe(query)
+    val history = query.value
     var error by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
-    var reload by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
 
-    LaunchedEffect(reload) {
-        error = null
-        try {
-            val goal = repository.sharedOverview("month").goals.firstOrNull()
-                ?: error("No shared goal is available.")
-            history = repository.sharedHistory(goal.id, day)
-        } catch (e: Exception) {
-            if (e is CancellationException) throw e
-            error = e.message ?: "Couldn’t load your points."
-        }
-    }
-
-    fun change(goalId: String, action: suspend () -> Unit) {
+    fun change(action: suspend () -> Unit) {
         if (saving) return
         saving = true
         scope.launch {
             try {
                 action()
-                history = repository.sharedHistory(goalId, day)
+                query.refresh()
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 error = e.message ?: "Reload your points to check whether the change was saved."
@@ -54,12 +43,16 @@ internal fun DailyPointsDialog(repository: JournalRepository, mondayFirst: Boole
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 val h = history
                 when {
-                    error != null -> {
-                        Text(error!!)
-                        TextButton(onClick = { reload++ }) { Text("Reload points") }
+                    error != null || (query.error != null && h == null) -> {
+                        Text(error ?: query.error.orEmpty())
+                        TextButton(onClick = { error = null; scope.launch { query.refresh() } }) { Text("Reload points") }
                     }
                     h == null -> CircularProgressIndicator()
                     else -> {
+                        query.error?.let {
+                            Text(it)
+                            TextButton(onClick = { scope.launch { query.refresh() } }) { Text("Retry") }
+                        }
                         val goal = h.goal
                         val run = sharedRun(h)
                         val latest = h.entries.lastOrNull { it.day == day }
@@ -68,8 +61,6 @@ internal fun DailyPointsDialog(repository: JournalRepository, mondayFirst: Boole
                                 onMonth = {
                                     if (!saving) {
                                         day = it
-                                        history = null
-                                        reload++
                                     }
                                 }, selected = day)
                         }
@@ -78,11 +69,11 @@ internal fun DailyPointsDialog(repository: JournalRepository, mondayFirst: Boole
                         Text(pointText(run.dayPoints(day)))
                         Space(8)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(enabled = !saving && latest != null, onClick = {
-                                if (latest != null) change(goal.id) { repository.undoShared(goal.id, latest.id) }
+                            OutlinedButton(enabled = !saving && !query.loading && query.error == null && latest != null, onClick = {
+                                if (latest != null) change { shared.undoShared(goal.id, latest.id) }
                             }) { Text("−${goal.pointsPerLog}") }
-                            Button(enabled = !saving && goal.unlimited, onClick = {
-                                change(goal.id) { repository.logShared(goal.id, day) }
+                            Button(enabled = !saving && !query.loading && query.error == null && goal.unlimited, onClick = {
+                                change { shared.logShared(goal.id, day) }
                             }) { Text("+${goal.pointsPerLog}") }
                         }
                         Space(8)

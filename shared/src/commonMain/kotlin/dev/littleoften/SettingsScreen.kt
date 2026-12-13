@@ -17,7 +17,7 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 
-@Composable fun SettingsScreen(repository:JournalRepository,preferences:Preferences,onPreferences:(Preferences)->Unit,account:Account,syncStatus:SyncStatus,onLogout:()->Unit,onRelogin:(String)->Unit,onSyncNow:()->Unit,version:String="",updates:String?=null,onUpdates:()->Unit={}) {
+@Composable internal fun SettingsScreen(shared:SharedData,preferences:Preferences,onPreferences:(Preferences)->Unit,account:Account,syncStatus:SyncStatus,onLogout:()->Unit,onRelogin:(String)->Unit,onSyncNow:()->Unit,version:String="",updates:String?=null,onUpdates:()->Unit={}) {
  var editing by remember{mutableStateOf(false)}
  var appearance by remember{mutableStateOf(false)}
  var accountDialog by remember{mutableStateOf(false)}
@@ -39,7 +39,7 @@ import androidx.compose.ui.unit.dp
   Space(28)
   Muted("Little Often",size=14);Muted("Version $version · A little, often.",size=12)
  }
- if(editing) DailyPointsDialog(repository,preferences.mondayFirst){editing=false}
+ if(editing) DailyPointsDialog(shared,preferences.mondayFirst){editing=false}
  if(appearance) AlertDialog(onDismissRequest={appearance=false},title={Text("Appearance")},text={Column{
   listOf("system" to "Follow system","light" to "Light","dark" to "Dark").forEach{(id,label)->
    Row(Modifier.fillMaxWidth().clickable{onPreferences(preferences.copy(appearance=id));appearance=false}.padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically){RadioButton(selected=preferences.appearance==id,onClick=null);Spacer(Modifier.width(12.dp));Text(label)}
